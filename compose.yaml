@@ -1,0 +1,83 @@
+name: p28-task-coordinator
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+    target: runtime
+  restart: unless-stopped
+  environment: &backend-env
+    DATABASE_URL: postgresql+asyncpg://p28:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/p28
+    AUTH_KEYS: '{"${P28_OPERATOR_KEY:?Set P28_OPERATOR_KEY in .env}":{"tenant_id":"learning-lab","caller_id":"local-engineer","role":"operator"},"${P28_VIEWER_KEY:?Set P28_VIEWER_KEY in .env}":{"tenant_id":"learning-lab","caller_id":"local-auditor","role":"viewer"},"${P28_PARTNER_KEY:?Set P28_PARTNER_KEY in .env}":{"tenant_id":"partner-team","caller_id":"partner-engineer","role":"operator"}}'
+    DEFAULT_LEASE_SECONDS: ${DEFAULT_LEASE_SECONDS:-10}
+    MAX_LEASE_SECONDS: ${MAX_LEASE_SECONDS:-120}
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: p28-task-coordinator-with-leases-db:local
+    build:
+      context: ./deploy
+      dockerfile: Dockerfile.db
+    environment:
+      POSTGRES_DB: p28
+      POSTGRES_USER: p28
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U p28 -d p28"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  api:
+    <<: *backend
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  ui:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:5228:8080"
+    environment:
+      BACKEND_UPSTREAM: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+  ui-tests:
+    build:
+      context: ./frontend
+      target: test
+    profiles: [test]
+  tests:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: test
+    profiles: [test]
+    environment:
+      TEST_DATABASE_URL: postgresql+asyncpg://p28:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@test-db:5432/p28_test
+    depends_on:
+      test-db:
+        condition: service_healthy
+  test-db:
+    image: postgres:16-alpine
+    profiles: [test]
+    environment:
+      POSTGRES_DB: p28_test
+      POSTGRES_USER: p28
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U p28 -d p28_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+volumes:
+  postgres-data:

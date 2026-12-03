@@ -1,0 +1,74 @@
+{
+  "version": "p28-scenarios-2026-12-01",
+  "note": "Replayable lease scenarios. Steps use a small vocabulary: acquire, renew, release, reclaim, write, sleep. token_of names an earlier acquire alias. Sleeps are capped at 3 seconds.",
+  "scenarios": [
+    {
+      "name": "stale-holder-after-pause",
+      "description": "Holder A pauses past its lease. B acquires with a newer token. A's old token is rejected; B's write is accepted.",
+      "task": {"max_reclaims": 2, "max_renewals": 5},
+      "steps": [
+        {"op": "acquire", "holder": "worker-a", "as": "a", "lease_seconds": 1},
+        {"op": "sleep", "seconds": 1.2},
+        {"op": "acquire", "holder": "worker-b", "as": "b", "lease_seconds": 5},
+        {"op": "write", "holder": "worker-a", "token_of": "a", "kind": "progress", "note": "late write from the paused holder"},
+        {"op": "write", "holder": "worker-b", "token_of": "b", "kind": "progress", "note": "current holder writes"},
+        {"op": "write", "holder": "worker-b", "token_of": "b", "kind": "complete", "note": "done"}
+      ],
+      "expected_codes": ["FENCING_TOKEN_STALE"]
+    },
+    {
+      "name": "expired-lease-renew-rejected",
+      "description": "A lease that passed its deadline cannot be renewed. The holder must stop, and renewal is refused.",
+      "task": {"max_reclaims": 2, "max_renewals": 5},
+      "steps": [
+        {"op": "acquire", "holder": "worker-a", "as": "a", "lease_seconds": 1},
+        {"op": "sleep", "seconds": 1.2},
+        {"op": "renew", "holder": "worker-a", "token_of": "a"}
+      ],
+      "expected_codes": ["LEASE_EXPIRED"]
+    },
+    {
+      "name": "live-lease-blocks-second-holder",
+      "description": "While a lease is live, a second holder is refused. Exclusivity holds without any polling.",
+      "task": {"max_reclaims": 2, "max_renewals": 5},
+      "steps": [
+        {"op": "acquire", "holder": "worker-a", "as": "a", "lease_seconds": 5},
+        {"op": "acquire", "holder": "worker-b", "as": "b", "lease_seconds": 5}
+      ],
+      "expected_codes": ["LEASE_HELD"]
+    },
+    {
+      "name": "reclaim-limit-fails-task",
+      "description": "With no reclaim budget, the first expired lease fails the task instead of cycling it.",
+      "task": {"max_reclaims": 0, "max_renewals": 5},
+      "steps": [
+        {"op": "acquire", "holder": "worker-a", "as": "a", "lease_seconds": 1},
+        {"op": "sleep", "seconds": 1.2},
+        {"op": "acquire", "holder": "worker-b", "as": "b", "lease_seconds": 5}
+      ],
+      "expected_codes": ["RECLAIM_LIMIT_REACHED"]
+    },
+    {
+      "name": "renew-budget-exhausted",
+      "description": "Renewal is bounded. After the budget is spent, the holder must release or let the lease expire.",
+      "task": {"max_reclaims": 2, "max_renewals": 1},
+      "steps": [
+        {"op": "acquire", "holder": "worker-a", "as": "a", "lease_seconds": 5},
+        {"op": "renew", "holder": "worker-a", "token_of": "a"},
+        {"op": "renew", "holder": "worker-a", "token_of": "a"}
+      ],
+      "expected_codes": ["RENEW_BUDGET_EXHAUSTED"]
+    },
+    {
+      "name": "lost-response-replayed",
+      "description": "A write is applied but its response is lost (unknown outcome). Replaying the same Idempotency-Key returns the original accepted record instead of applying it twice.",
+      "task": {"max_reclaims": 2, "max_renewals": 5},
+      "steps": [
+        {"op": "acquire", "holder": "worker-a", "as": "a", "lease_seconds": 5},
+        {"op": "write", "holder": "worker-a", "token_of": "a", "kind": "progress", "note": "step 1", "key": "w1", "drop_response": true},
+        {"op": "write", "holder": "worker-a", "token_of": "a", "kind": "progress", "note": "step 1", "key": "w1"}
+      ],
+      "expected_codes": ["UNKNOWN_OUTCOME"]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "workload": {
+    "tasks": 20,
+    "workers": 8,
+    "renewals_per_task": 3,
+    "lease_seconds": 30
+  },
+  "environment": "native uvicorn (1 worker) on macOS, PostgreSQL 18 local TCP; no Docker; not a production benchmark",
+  "wall_seconds": 0.59,
+  "operations": 140,
+  "throughput_ops_per_second": 236.21,
+  "latency": {
+    "acquire": {
+      "count": 20,
+      "p50_ms": 15.36,
+      "p95_ms": 31.22,
+      "p99_ms": 34.76,
+      "mean_ms": 16.75
+    },
+    "complete": {
+      "count": 20,
+      "p50_ms": 14.19,
+      "p95_ms": 33.94,
+      "p99_ms": 35.47,
+      "mean_ms": 18.23
+    },
+    "renew": {
+      "count": 60,
+      "p50_ms": 15.54,
+      "p95_ms": 35.24,
+      "p99_ms": 72.3,
+      "mean_ms": 18.35
+    },
+    "submit": {
+      "count": 20,
+      "p50_ms": 18.28,
+      "p95_ms": 113.49,
+      "p99_ms": 191.83,
+      "mean_ms": 52.82
+    },
+    "write": {
+      "count": 20,
+      "p50_ms": 16.01,
+      "p95_ms": 29.08,
+      "p99_ms": 31.8,
+      "mean_ms": 17.57
+    }
+  }
+}
