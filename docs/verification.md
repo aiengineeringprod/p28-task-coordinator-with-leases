@@ -1,5 +1,28 @@
 # Verification: P28 task coordinator with leases
 
+## Current fixture container release (2026-12-06)
+
+The isolated Compose runner passed configuration, image builds, service readiness,
+HTTP/OpenAPI/Swagger smoke checks, **132 backend, 28 frontend and 2 browser tests**,
+with no skipped tests and successful owned-stack cleanup. Ten working captures
+are refreshed in `docs/screenshots/` and linked from the README. The browser suite
+checks stale-holder fencing and rejected-write audit evidence, knowledge/API pages,
+seven-question grading and phone-width overflow of at most one pixel.
+
+Evidence: [`results.json`](../../../quality/ci-checks/p28-browser-release/results.json).
+Repeat from the project root:
+
+```bash
+python3 .github/scripts/compose_ci.py --project-id p28 --browser
+```
+
+This is source-fingerprinted, fixture-only worktree evidence using temporary
+credentials and databases. It does not establish clean-checkout reproduction,
+hosted Actions, live Azure deployment, collector delivery, sustained capacity or
+independent acceptance. Existing databases were preserved.
+
+## Historical native verification
+
 Every PRD acceptance criterion maps to at least one automated test, a measured run, or an
 explicit "not verified" entry. Counts are from the final run in this checkout.
 
